@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Arya</title>
+<link rel="icon" id="favicon" href="logo.png">
+<style>
+/* ... (Sidebar & Chat CSS remains the same) ... */
+body { margin: 0; display: flex; font-family: 'Segoe UI', sans-serif; background: #020617; color: white; }
+.message button { margin-right: 5px; padding: 5px 8px; border: none; border-radius: 6px; cursor: pointer; background: rgba(255,255,255,0.1); color: white; }
+.message button:hover { background: linear-gradient(135deg, #38bdf8, #f472b6); }
+#startup { position: fixed; width: 100%; height: 100%; background: #020617; display: flex; justify-content: center; align-items: center; flex-direction: column; z-index: 1000; }
+#startup img { width: 120px; animation: build 1.5s ease; }
+@keyframes build { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+#sidebar { width: 250px; padding: 15px; text-align: center; background: rgba(255,255,255,0.05); }
+.logo { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; position: relative; animation: float 4s ease-in-out infinite, glow 2s infinite alternate; transition: transform 0.1s; cursor: pointer; }
+@keyframes float { 0% { transform: translateY(0); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0); } }
+@keyframes glow { from { box-shadow: 0 0 10px #38bdf8; } to { box-shadow: 0 0 30px #f472b6; } }
+.particle { position: absolute; width: 6px; height: 6px; background: #38bdf8; border-radius: 50%; opacity: 0.7; animation: particleMove 2s linear infinite; }
+@keyframes particleMove { from { transform: translate(0,0); opacity: 1; } to { transform: translate(20px,-20px); opacity: 0; } }
+.theme-toggle { width: 60px; height: 30px; background: #1e293b; border-radius: 50px; margin: 10px auto; cursor: pointer; position: relative; }
+#toggleCircle { width: 26px; height: 26px; background: #38bdf8; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: 0.3s; }
+.light { background: #f1f5f9; color: black; }
+.light #toggleCircle { transform: translateX(30px); }
+#main { flex: 1; display: flex; flex-direction: column; }
+#chatbox { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; }
+.message { max-width: 65%; padding: 10px; margin: 10px; border-radius: 10px; opacity: 0; transform: translateY(20px) scale(0.95); animation: popIn 0.25s ease forwards; }
+@keyframes popIn { to { opacity: 1; transform: translateY(0) scale(1); } }
+.user { background: #22c55e; align-self: flex-end; }
+.ai { background: rgba(255,255,255,0.1); align-self: flex-start; }
+#inputArea { display: flex; align-items: center; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 15px; margin: 10px; backdrop-filter: blur(10px); box-shadow: 0 0 20px rgba(0,0,0,0.4); }
+#inputArea input { flex: 1; padding: 12px; border-radius: 10px; border: none; outline: none; background: transparent; color: white; font-size: 14px; }
+#inputArea input:focus { box-shadow: 0 0 10px #38bdf8; }
+#inputArea button { margin-left: 8px; padding: 10px; border-radius: 12px; border: none; cursor: pointer; background: rgba(255,255,255,0.1); color: white; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+#inputArea button:hover { background: linear-gradient(135deg, #38bdf8, #f472b6); box-shadow: 0 0 10px #38bdf8; transform: scale(1.1); }
+#historyList { max-height: 200px; overflow-y: auto; margin-top: 10px; }
+.history-item { padding: 6px; margin: 4px 0; background: rgba(255,255,255,0.08); border-radius: 6px; cursor: pointer; font-size: 13px; }
+.history-item:hover { background: rgba(255,255,255,0.2); }
+
+/* 🔥 GEMINI STYLE UI */
+#authOverlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+    z-index: 2000; display: flex; justify-content: center; align-items: center;
+}
+#profileModal {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px);
+    z-index: 3000; justify-content: center; align-items: center;
+}
+.auth-card {
+    background: rgba(255, 255, 255, 0.03);
+    padding: 30px; border-radius: 28px; text-align: center;
+    width: 350px; border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+.auth-card input, .auth-card textarea {
+    display: block; width: 100%; margin: 10px 0; padding: 12px;
+    border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.2); color: white; box-sizing: border-box;
+}
+.auth-card button {
+    width: 100%; background: #fff; color: #000; border: none;
+    padding: 12px; border-radius: 12px; cursor: pointer;
+    font-weight: 600; margin-top: 10px; transition: 0.3s;
+}
+.auth-card button:hover { background: #38bdf8; color: white; }
+#profilePicPreview { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; margin-bottom: 10px; border: 2px solid #38bdf8; }
+</style>
+</head>
+
+<body>
+
+<div id="authOverlay">
+    <div class="auth-card">
+        <div style="background: linear-gradient(45deg, #38bdf8, #f472b6); width: 50px; height: 50px; border-radius: 12px; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center;">
+            <img src="logo.png" style="width:30px;">
+        </div>
+        <h2 id="authTitle">Sign in to Arya</h2>
+        <input id="authUser" placeholder="Email or username" autocomplete="off">
+        <input id="authPass" type="password" placeholder="Password">
+        <button type="button" onclick="handleAuth()" id="authBtn">Continue</button>
+        <p class="auth-toggle-text" onclick="toggleAuthMode()" id="authToggle" style="cursor:pointer; font-size:14px; color:#94a3b8; margin-top:10px;">Create an account</p>
+    </div>
+</div>
+
+<div id="profileModal">
+    <div class="auth-card" style="width: 380px;">
+        <h2>User Profile</h2>
+        <img id="profilePicPreview" src="logo.png">
+        <input type="file" id="imageUpload" accept="image/*" style="font-size:11px; border:none; background:transparent;">
+        <input id="profName" placeholder="Full Name">
+        <input id="profEmail" placeholder="Email Address">
+        <textarea id="profBio" placeholder="Tell Arya about yourself..." rows="3" style="resize:none;"></textarea>
+        <button onclick="saveProfile()">Save Changes</button>
+        <button onclick="document.getElementById('profileModal').style.display='none'" style="background:#475569; color:white;">Cancel</button>
+    </div>
+</div>
+
+<div id="startup">
+    <img src="logo.png">
+    <h2>Initializing Arya...</h2>
+</div>
+
+<div id="sidebar">
+    <div id="logoWrapper" style="position:relative;">
+        <img src="logo.png" class="logo" id="logo" onclick="openProfile()">
+    </div>
+    <h2 id="displayUsername" onclick="openProfile()" style="cursor:pointer;">Arya</h2>
+    <button type="button" onclick="logout()" style="font-size: 11px; padding: 5px; background: #ef4444; border:none; border-radius:5px; color:white; cursor:pointer; margin-bottom: 10px;">Logout</button>
+    
+    <h3>Chats</h3>
+    <button type="button" onclick="newChat()">+ New Chat</button>
+    <div id="historyList"></div>
+
+    <h3>Voice Controls</h3>
+    <button type="button" onclick="stopSpeaking()">⏹ Stop</button>
+    <label>Speed</label>
+    <input type="range" id="speedControl" min="0.5" max="2" step="0.1" value="1">
+    <label>Voice</label>
+    <select id="voiceSelect"></select>
+
+    <div class="theme-toggle" onclick="toggleTheme()">
+        <div id="toggleCircle"></div>
+    </div>
+</div>
+
+<div id="main">
+    <div id="chatbox"></div>
+    <div id="inputArea">
+        <input type="file" id="fileInput" hidden>
+        <button type="button" onclick="document.getElementById('fileInput').click()">📎</button>
+        <input id="input" placeholder="Say 'arya...' or type..." autocomplete="off" />
+        <button type="button" id="sendBtn" onclick="sendMessage(event)">Send</button>
+        <button type="button" id="micBtn">🎤</button>
+    </div>
+</div>
+
+<script>
+    let isSending = false;
+    let isSignupMode = false;
+    let loggedInUserId = localStorage.getItem("arya_user_id");
+    let chats = JSON.parse(localStorage.getItem("arya_chats")) || [];
+    let currentChat = [];
+    let currentChatIndex = null;
+    let voices = [];
+    let uploadedFileName = ""; 
+    let base64Image = "";
+    const typeSound = new Audio("https://www.soundjay.com/keyboard/sounds/keyboard-1.mp3");
+
+    // 🔥 SPEECH RECOGNITION SETUP
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+
+    if (Recognition) {
+        recognition = new Recognition();
+        recognition.continuous = false; 
+        recognition.interimResults = true; 
+        recognition.lang = 'en-US';
+
+        recognition.onstart = () => {
+            document.getElementById("micBtn").innerText = "🛑";
+            document.getElementById("micBtn").style.background = "#ef4444";
+            document.getElementById("input").placeholder = "Listening...";
+        };
+
+        recognition.onresult = (event) => {
+            let transcript = "";
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                transcript += event.results[i][0].transcript;
+            }
+            const inputField = document.getElementById("input");
+            inputField.value = transcript;
+            inputField.dispatchEvent(new Event('input'));
+
+            if (event.results[0].isFinal) {
+                recognition.stop();
+                setTimeout(() => {
+                    if(inputField.value.trim() !== "") sendMessage();
+                }, 400);
+            }
+        };
+
+        recognition.onerror = () => { recognition.stop(); };
+
+        recognition.onend = () => {
+            document.getElementById("micBtn").innerText = "🎤";
+            document.getElementById("micBtn").style.background = "rgba(255,255,255,0.1)";
+            document.getElementById("input").placeholder = "Say 'arya...' or type...";
+        };
+    }
+
+    function checkLogin() {
+        if (loggedInUserId) {
+            document.getElementById("authOverlay").style.display = "none";
+            document.getElementById("displayUsername").innerText = localStorage.getItem("arya_username") || "User";
+            loadProfileIcon();
+        }
+    }
+
+    // 🔥 PROFILE FUNCTIONS
+    async function openProfile() {
+        const res = await fetch(`http://localhost:8000/profile/${loggedInUserId}`);
+        const data = await res.json();
+        document.getElementById("profName").value = data.full_name || "";
+        document.getElementById("profEmail").value = data.email || "";
+        document.getElementById("profBio").value = data.bio || "";
+        if(data.profile_image) document.getElementById("profilePicPreview").src = data.profile_image;
+        document.getElementById("profileModal").style.display = "flex";
+    }
+
+    document.getElementById("imageUpload").onchange = function() {
+        const file = this.files[0];
+        const reader = new FileReader();
+        reader.onloadend = function() {
+            base64Image = reader.result;
+            document.getElementById("profilePicPreview").src = base64Image;
+        }
+        reader.readAsDataURL(file);
+    };
+
+    async function saveProfile() {
+        const profileData = {
+            full_name: document.getElementById("profName").value,
+            email: document.getElementById("profEmail").value,
+            bio: document.getElementById("profBio").value,
+            profile_image: base64Image
+        };
+        const res = await fetch(`http://localhost:8000/profile/update/${loggedInUserId}`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(profileData)
+        });
+        if(res.ok) { alert("Profile saved!"); location.reload(); }
+    }
+
+    async function loadProfileIcon() {
+        const res = await fetch(`http://localhost:8000/profile/${loggedInUserId}`);
+        const data = await res.json();
+        if(data.profile_image) {
+            document.getElementById("logo").src = data.profile_image;
+        }
+    }
+
+    function toggleAuthMode() {
+        isSignupMode = !isSignupMode;
+        document.getElementById("authTitle").innerText = isSignupMode ? "Create account" : "Sign in to Arya";
+        document.getElementById("authBtn").innerText = isSignupMode ? "Create account" : "Continue";
+        document.getElementById("authToggle").innerText = isSignupMode ? "Already have an account? Sign in" : "Create an account";
+    }
+
+    async function handleAuth() {
+        const username = document.getElementById("authUser").value;
+        const password = document.getElementById("authPass").value;
+        const endpoint = isSignupMode ? "/signup" : "/login";
+        if(!username || !password) return alert("Please fill all fields");
+        try {
+            const res = await fetch(`http://localhost:8000${endpoint}`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            if (!res.ok) { alert(data.detail || "Authentication failed"); return; }
+            if (isSignupMode) { alert("Account created! Now please sign in."); toggleAuthMode(); }
+            else {
+                localStorage.setItem("arya_user_id", data.user_id);
+                localStorage.setItem("arya_username", username);
+                location.reload();
+            }
+        } catch (err) { alert("Server connection failed"); }
+    }
+
+    function logout() { localStorage.clear(); location.reload(); }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        checkLogin();
+        loadVoices();
+        renderHistory();
+        setTimeout(() => {
+            const startup = document.getElementById("startup");
+            if(startup) startup.style.display = "none";
+        }, 2000);
+
+        document.getElementById("micBtn").onclick = () => {
+            if (!recognition) return alert("Mic not supported.");
+            window.speechSynthesis.cancel();
+            let utterance = new SpeechSynthesisUtterance("How can I assist you?");
+            utterance.rate = document.getElementById("speedControl").value || 1;
+            let vs = document.getElementById("voiceSelect");
+            if (voices.length > 0 && vs) utterance.voice = voices[vs.value];
+            utterance.onend = () => { try { recognition.start(); } catch (e) { recognition.stop(); } };
+            window.speechSynthesis.speak(utterance);
+        };
+    });
+
+    document.getElementById("input").addEventListener("keydown", function(e) {
+        if (e.key === "Enter") { e.preventDefault(); sendMessage(e); }
+    });
+
+    document.getElementById("input").addEventListener("input", () => {
+        typeSound.currentTime = 0;
+        typeSound.play().catch(() => {});
+    });
+
+    async function sendMessage(event) {
+        if (event) { event.preventDefault(); event.stopPropagation(); }
+        if (isSending || !loggedInUserId) return;
+        let input = document.getElementById("input");
+        let msg = input.value.trim();
+        if (!msg) return;
+        isSending = true;
+        appendMessage("user", msg);
+        input.value = "";
+        let chatbox = document.getElementById("chatbox");
+        let loader = document.createElement("div");
+        loader.className = "message ai";
+        loader.innerText = "Arya is thinking...";
+        chatbox.appendChild(loader);
+        chatbox.scrollTop = chatbox.scrollHeight;
+        try {
+            let res = await fetch("http://localhost:8000/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ message: msg, user_id: loggedInUserId })
+            });
+            let data = await res.json();
+            loader.remove();
+            appendMessage("ai", data.reply);
+            handleSpeech(data.reply); 
+            saveChat();
+        } catch (error) { loader.innerText = "Error: Connection failed."; } finally { isSending = false; }
+    }
+
+    function appendMessage(role, text) {
+        let box = document.getElementById("chatbox");
+        let div = document.createElement("div");
+        div.className = "message " + role;
+        div.innerText = text;
+        if (role === "ai") {
+            let actions = document.createElement("div");
+            actions.style.marginTop = "5px";
+            let copyBtn = document.createElement("button");
+            copyBtn.innerText = "📋";
+            copyBtn.onclick = () => navigator.clipboard.writeText(text);
+            actions.appendChild(copyBtn);
+            div.appendChild(actions);
+        }
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+        currentChat.push({ role, text });
+    }
+
+    function saveChat() {
+        if (currentChat.length === 0) return;
+        if (currentChatIndex !== null) { chats[currentChatIndex] = [...currentChat]; } 
+        else { chats.push([...currentChat]); currentChatIndex = chats.length - 1; }
+        localStorage.setItem("arya_chats", JSON.stringify(chats));
+        renderHistory();
+    }
+
+    function renderHistory() {
+        let list = document.getElementById("historyList");
+        if(!list) return;
+        list.innerHTML = "";
+        chats.forEach((chat, index) => {
+            let div = document.createElement("div");
+            div.className = "history-item";
+            div.innerText = chat[0]?.text.slice(0, 20) || "Chat " + (index + 1);
+            div.onclick = () => loadChat(index);
+            list.appendChild(div);
+        });
+    }
+
+    function loadChat(index) {
+        let chatbox = document.getElementById("chatbox");
+        chatbox.innerHTML = "";
+        currentChatIndex = index;
+        currentChat = [...chats[index]];
+        currentChat.forEach(msg => {
+            let div = document.createElement("div");
+            div.className = "message " + msg.role;
+            div.innerText = msg.text;
+            chatbox.appendChild(div);
+        });
+    }
+
+    function newChat() { currentChat = []; currentChatIndex = null; document.getElementById("chatbox").innerHTML = ""; }
+
+    function handleSpeech(text) {
+        window.speechSynthesis.cancel();
+        let speech = new SpeechSynthesisUtterance(text);
+        speech.rate = document.getElementById("speedControl").value || 1;
+        let vs = document.getElementById("voiceSelect");
+        if (voices.length > 0 && vs) speech.voice = voices[vs.value];
+        window.speechSynthesis.speak(speech);
+    }
+
+    function stopSpeaking() { window.speechSynthesis.cancel(); }
+
+    function loadVoices() {
+        voices = window.speechSynthesis.getVoices();
+        let select = document.getElementById("voiceSelect");
+        if(!select) return;
+        select.innerHTML = "";
+        voices.forEach((voice, index) => {
+            let option = document.createElement("option");
+            option.value = index;
+            option.textContent = voice.name;
+            select.appendChild(option);
+        });
+    }
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    function toggleTheme() { document.body.classList.toggle("light"); }
+</script>
+</body>
+</html>
